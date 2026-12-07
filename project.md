@@ -101,3 +101,109 @@ The repository must include:
 - **Ask Before Architectural Decisions**: Whenever an architectural decision or unspecified implementation detail arises, pause and ask the user before implementing.
 - **Incremental Branching Workflow**: Always create a new feature/chore branch before each incremental piece of development, verify changes, and merge cleanly back into `main`.
 - **Iterative Scope**: Additional implementation details can be confirmed and added incrementally as we build.
+
+---
+
+## 8. Architecture Diagrams
+
+### 8.1 End-to-End System Flow Diagram
+
+```mermaid
+flowchart TD
+    A["User asks a natural-language business question"] --> B["React Chat UI (Vite + Tailwind CSS)"]
+    B --> C["Redux Store & Redux-Saga"]
+    C --> D["Express API: POST /api/query"]
+    D --> E{"Rate Limit & Zod Validation"}
+
+    E -- "Invalid payload" --> E1["400 VALIDATION_ERROR"]
+    E1 --> ERR["ErrorMessageCard with recovery suggestions"]
+
+    E -- "Valid question" --> F{"AI Engine Selection (AI_PROVIDER)"}
+    F -- "OpenAI / Gemini key set" --> G["LLM Engine (OpenAI or Gemini)"]
+    F -- "No API key or deterministic mode" --> H["Deterministic Banking NL-to-SQL Engine"]
+
+    G -- "Provider error / timeout" --> H
+    G -- "Out of banking scope" --> I1["422 INVALID_QUESTION"]
+    H -- "Out of banking scope" --> I1
+    H -- "Destructive prompt" --> J1["400 UNSAFE_SQL_BLOCKED"]
+
+    G -- "Candidate SQL + Plan" --> J{"Multi-Layer SQL Safety Guard (sqlGuard)"}
+    H -- "Candidate SQL + Plan" --> J
+
+    J -- "Blocked: DML/DDL, comments, multi-stmt, unknown table/column" --> J1
+    I1 --> ERR
+    J1 --> ERR
+
+    J -- "Validated single SELECT + enforced LIMIT" --> K["Knex.js Safe Query Executor (timeout + row normalization)"]
+    K --> L[("Database: SQLite (Dev) / PostgreSQL (Prod)")]
+    L --> M["Build Structured Response (Answer, KPIs, ChartSpec, TableSpec)"]
+    M --> C
+    C --> N["AssistantMessageCard (Text, KPI Cards, Recharts Bar/Line, Sortable Table, SQL Inspector)"]
+    N --> O["Copy & Export via Redux-Saga (Answer, CSV, JSON, SQL, Chart PNG/SVG)"]
+```
+
+### 8.2 Natural-Language Query Sequence Diagram
+
+```mermaid
+sequenceDiagram
+    actor User
+    participant UI as React Chat UI
+    participant Saga as Redux Store & Saga
+    participant API as Express API
+    participant AI as Hybrid AI Engine
+    participant Guard as SQL Safety Guard
+    participant DB as Knex DB (SQLite / PostgreSQL)
+
+    Note over UI,DB: Initial Workspace Load
+    UI->>Saga: dispatch(fetchSchemaRequested)
+    Saga->>API: GET /api/schema
+    API->>DB: Query table row counts (branches, customers, onboarding_applications, transactions)
+    DB-->>API: Row counts & metadata
+    API-->>Saga: 200 OK (SchemaOverview)
+    Saga-->>UI: Render Connected Datasets Sidebar & Starter Questions
+
+    Note over User,DB: Conversational Query Lifecycle
+    User->>UI: Submit natural-language question
+    UI->>Saga: dispatch(submitQuestionRequested)
+    Saga->>API: POST /api/query { question }
+    API->>API: Check rate limit & validate body with Zod
+
+    alt Invalid payload
+        API-->>Saga: 400 VALIDATION_ERROR
+        Saga-->>UI: Render ErrorMessageCard
+    else Valid question
+        API->>AI: Resolve datasets & generate read-only SQL plan
+        alt Live LLM configured (OpenAI / Gemini)
+            AI->>AI: Generate structured JSON query plan (fallback to deterministic on failure)
+        else Deterministic mode
+            AI->>AI: Match banking intent & build ANSI SQL query
+        end
+
+        alt Out-of-domain or unsafe prompt
+            AI-->>API: InvalidQuestionError / UnsafeSqlError
+            API-->>Saga: 422 INVALID_QUESTION or 400 UNSAFE_SQL_BLOCKED
+            Saga-->>UI: Render ErrorMessageCard with clickable suggestions
+        else Candidate SQL produced
+            API->>Guard: validateAndSanitizeSql(sql, maxRows)
+            Guard->>Guard: AST parse (single SELECT), verify table/column allowlists, clamp LIMIT
+
+            alt Unsafe SQL detected
+                Guard-->>API: Throw UnsafeSqlError
+                API-->>Saga: 400 UNSAFE_SQL_BLOCKED
+                Saga-->>UI: Render Security Guardrail card
+            else SQL approved
+                Guard-->>API: safeSql + tablesUsed
+                API->>DB: Execute parameterized read-only SQL with timeout
+                DB-->>API: Normalized rows
+                API->>API: Assemble textual answer, KPIs, ChartSpec, TableSpec
+                API-->>Saga: 200 OK (AnalystQueryResult)
+                Saga-->>UI: Render AssistantMessageCard (Answer, KPIs, Recharts, Table, SQL Inspector)
+            end
+        end
+    end
+
+    Note over User,Saga: Copy & Export Flow
+    User->>UI: Click Copy Answer / CSV / JSON / SQL / Chart PNG
+    UI->>Saga: dispatch(copyOutputRequested)
+    Saga->>UI: Write to clipboard & show transient ToastBanner
+```
