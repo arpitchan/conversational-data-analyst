@@ -221,6 +221,10 @@ export async function answerNaturalLanguageQuestion(options: {
         throw error;
       }
       // Otherwise gracefully fall back to the deterministic engine
+      if (appEnv.NODE_ENV !== 'test') {
+        const reason = error instanceof Error ? error.message : String(error);
+        console.warn(`[AI fallback] ${preferredEngine} failed: ${reason}`);
+      }
       fallbackNote = `Live ${preferredEngine.toUpperCase()} provider unavailable; answered via built-in deterministic banking SQL engine.`;
     }
   }

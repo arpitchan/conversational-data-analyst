@@ -4,15 +4,28 @@ import { BANKING_SCHEMA_CATALOG } from '../db/schema.js';
 
 const llmPlanSchema = z.object({
   valid: z.boolean(),
-  rejectionMessage: z.string().optional(),
-  sql: z.string().optional(),
-  title: z.string().optional(),
-  summaryIntro: z.string().optional(),
-  chartType: z.enum(['bar', 'line', 'none']).default('bar'),
-  xKey: z.string().optional(),
-  yKeys: z.array(z.string()).default([]),
-  valueFormat: z.enum(['number', 'currency', 'percent', 'text']).default('number'),
-  followUpSuggestions: z.array(z.string()).max(4).default([])
+  rejectionMessage: z.string().nullish(),
+  sql: z.string().nullish(),
+  title: z.string().nullish(),
+  summaryIntro: z.string().nullish(),
+  chartType: z
+    .enum(['bar', 'line', 'none'])
+    .nullish()
+    .transform((v) => v ?? 'bar'),
+  xKey: z.string().nullish(),
+  yKeys: z
+    .array(z.string())
+    .nullish()
+    .transform((v) => v ?? []),
+  valueFormat: z
+    .enum(['number', 'currency', 'percent', 'text'])
+    .nullish()
+    .transform((v) => v ?? 'number'),
+  followUpSuggestions: z
+    .array(z.string())
+    .max(4)
+    .nullish()
+    .transform((v) => v ?? [])
 });
 
 export type LlmQueryPlan = z.infer<typeof llmPlanSchema>;
@@ -53,7 +66,7 @@ Strict rules:
 5. If the user's question is unrelated to banking data or asks for destructive actions, set "valid": false and provide a helpful "rejectionMessage".`;
 }
 
-function parseJsonResponse(content: string): LlmQueryPlan {
+export function parseJsonResponse(content: string): LlmQueryPlan {
   const cleaned = content
     .trim()
     .replace(/^```json\s*/i, '')
@@ -114,7 +127,7 @@ export async function generatePlanWithGemini(
   appEnv: AppEnv
 ): Promise<LlmQueryPlan> {
   const controller = new AbortController();
-  const timer = setTimeout(() => controller.abort(), 12_000);
+  const timer = setTimeout(() => controller.abort(), 20_000);
 
   try {
     const url = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(
@@ -143,7 +156,8 @@ export async function generatePlanWithGemini(
     });
 
     if (!response.ok) {
-      throw new Error(`Gemini API returned HTTP ${response.status}`);
+      const errSnippet = (await response.text().catch(() => '')).slice(0, 200);
+      throw new Error(`Gemini API returned HTTP ${response.status}${errSnippet ? `: ${errSnippet}` : ''}`);
     }
 
     const payload = (await response.json()) as {

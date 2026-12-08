@@ -51,7 +51,7 @@ const envSchema = z.object({
   OPENAI_API_KEY: z.string().optional().default(''),
   OPENAI_MODEL: z.string().default('gpt-4o-mini'),
   GEMINI_API_KEY: z.string().optional().default(''),
-  GEMINI_MODEL: z.string().default('gemini-2.0-flash')
+  GEMINI_MODEL: z.string().default('gemini-3-flash-preview')
 });
 
 export type AppEnv = z.infer<typeof envSchema> & {
