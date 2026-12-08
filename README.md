@@ -88,6 +88,23 @@ conversational-data-analyst/
 
 ---
 
+## What [`project.md`](./project.md) Contains
+
+[`project.md`](./project.md) is the project specification and engineering reference document used to guide development. It includes:
+
+1. **Objective & Example Business Questions**: Core product goal and the four benchmark natural-language banking queries.
+2. **Technology Stack & Preferences**: Confirmed choices across frontend (React, TypeScript, Vite, Tailwind CSS, Redux Toolkit + Redux-Saga, Recharts), backend (Node.js, TypeScript, Express, Knex.js), dual-dialect database strategy (SQLite in dev, PostgreSQL in prod), hybrid AI engine, and npm workspaces monorepo layout.
+3. **Functional Requirements**: End-to-end chat workflow, dataset selection, safe query generation/execution, multi-format result presentation (text, KPI cards, bar/line charts, tables), copy/export capabilities, and graceful error handling.
+4. **Sample Banking Data Specification**: Required logical banking datasets (`branches`, `customers`, `onboarding_applications`, and `transactions`) and deterministic seed expectations.
+5. **Engineering & Security Expectations**: Strict TypeScript typing, input validation, read-only SQL guardrails (allowlists, AST verification, limits/timeouts), structured API responses, and security best practices.
+6. **Deliverables & Documentation Checklist**: Required repository files (`.env.example`, `README.md`, `deployment.md`, automated tests, and clean commit history).
+7. **Working Agreement & Process Preferences**: Rules to confirm architectural decisions before implementation and follow an incremental branch-and-merge workflow into `main`.
+8. **Architecture Diagrams (Mermaid)**:
+   - **8.1 End-to-End System Flow Diagram**: Visual flowchart from user prompt through React/Redux-Saga, Express validation, Hybrid AI routing, Multi-Layer SQL Safety Guard, Knex DB execution, visualisations, copy/export, and guardrail error paths.
+   - **8.2 Natural-Language Query Sequence Diagram**: Detailed sequence diagram covering initial schema loading (`GET /api/schema`), the conversational query lifecycle (`POST /api/query` including LLM fallback and SQL guardrail branches), and clipboard copy/toast notifications.
+
+---
+
 ## Copy-Ready Test Prompts
 
 Each block below contains **only the prompt text** so you can use the one-click copy icon and paste directly into the chat box. See [`demo.md`](./demo.md) for expected KPIs and outputs.
