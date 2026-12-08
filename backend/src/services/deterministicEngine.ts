@@ -835,8 +835,9 @@ export function buildDeterministicPlan(rawQuestion: string): DeterministicQueryP
         const top = rows[0];
         const total = rows.reduce((s, r) => s + toNumber(r.total_value), 0);
 
+        const pluralLabel = byRegion ? 'regions' : 'branches';
         return {
-          answerText: `${String(top?.location_name ?? 'N/A')} leads all ${label.toLowerCase()}s with ${formatCurrency(toNumber(top?.total_value))} in completed transaction value across ${formatNumber(toNumber(top?.transaction_count))} transactions (out of ${formatCurrency(total)} network-wide).`,
+          answerText: `${String(top?.location_name ?? 'N/A')} leads all ${pluralLabel} with ${formatCurrency(toNumber(top?.total_value))} in completed transaction value across ${formatNumber(toNumber(top?.transaction_count))} transactions (out of ${formatCurrency(total)} network-wide).`,
           kpis: [
             {
               id: 'leading-loc',
@@ -1177,7 +1178,7 @@ export function buildDeterministicPlan(rawQuestion: string): DeterministicQueryP
         ROUND(CAST(COALESCE(SUM(t.amount), 0) AS NUMERIC), 2) AS total_transaction_value
       FROM branches b
       LEFT JOIN customers c ON c.branch_id = b.id
-      LEFT JOIN transactions t ON t.branch_id = b.id AND t.status = 'Completed'
+      LEFT JOIN transactions t ON t.customer_id = c.id AND t.status = 'Completed'
       GROUP BY b.id, b.branch_name, b.region
       ORDER BY total_transaction_value DESC
     `,
