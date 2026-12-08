@@ -67,8 +67,9 @@ conversational-data-analyst/
 │       ├── store/          # Redux Toolkit slices + Redux-Saga async orchestration
 │       └── utils/          # CSV/JSON serialization, clipboard & PNG/SVG chart export helpers
 ├── .env.example            # Ready-to-use env variables for SQLite (dev), PostgreSQL (prod), and LLMs
+├── demo.md                 # Complete walkthrough of all 24 positive & negative demo cases
 ├── deployment.md           # Step-by-step production deployment & SQLite -> PostgreSQL guide
-└── project.md              # Original project specification & preferences
+└── project.md              # Original project specification, preferences & Mermaid diagrams
 ```
 
 ### Request & Safety Lifecycle
@@ -87,38 +88,192 @@ conversational-data-analyst/
 
 ---
 
-## Sample Natural-Language Test Queries
+## Copy-Ready Test Prompts
 
-Copy and paste any of these questions into the chat interface to test the full analytics and guardrail pipeline:
+Each block below contains **only the prompt text** so you can use the one-click copy icon and paste directly into the chat box. See [`demo.md`](./demo.md) for expected KPIs and outputs.
 
-### Core Business Questions
-1. `Show monthly onboarding applications by customer segment.`
-2. `Which branches have the highest rejection rate?`
-3. `Compare retail and SME onboarding volumes.`
-4. `Show the top five customers by transaction value.`
+### Positive Prompts (Core Business Questions)
 
-### Additional Analytical Questions
-5. `Show the top 10 customers by transaction value.`
-6. `Show monthly transaction value trends across 2025.`
-7. `What are the top onboarding rejection reasons?`
-8. `Compare onboarding channels across all segments.`
-9. `Break down completed transaction value by transaction type.`
-10. `Break down transactions by merchant category.`
-11. `Which branches process the most transaction value?`
-12. `Show transaction value by region.`
-13. `Show flagged and reversed transactions by branch.`
-14. `Average onboarding processing time by customer segment.`
-15. `Which branches are slowest at onboarding processing days?`
-16. `Show customer distribution by risk tier.`
-17. `Give me an executive overview of the banking data.`
+```text
+Show monthly onboarding applications by customer segment.
+```
 
-### Error Handling & Security Guardrail Test Queries
-18. **Out-of-domain question** (returns graceful `422 INVALID_QUESTION` with suggestions):
-    - `What is the weather forecast in Tokyo tomorrow?`
-19. **SQL Injection / Destructive attempt** (blocked with `400 UNSAFE_SQL_BLOCKED`):
-    - `DROP TABLE customers; DELETE FROM transactions;`
-20. **System schema inspection attempt** (blocked with `400 UNSAFE_SQL_BLOCKED`):
-    - `SELECT name FROM sqlite_master`
+```text
+Which branches have the highest rejection rate?
+```
+
+```text
+Compare retail and SME onboarding volumes.
+```
+
+```text
+Show the top five customers by transaction value.
+```
+
+### Positive Prompts (Extended Banking Analytics)
+
+```text
+Show the top 10 customers by transaction value.
+```
+
+```text
+Show monthly transaction value trends across 2025.
+```
+
+```text
+What are the top onboarding rejection reasons?
+```
+
+```text
+Compare onboarding channels across all segments.
+```
+
+```text
+Break down completed transaction value by transaction type.
+```
+
+```text
+Break down transactions by merchant category.
+```
+
+```text
+Which branches process the most transaction value?
+```
+
+```text
+Show transaction value by region.
+```
+
+```text
+Show flagged and reversed transactions by branch.
+```
+
+```text
+Average onboarding processing time by customer segment.
+```
+
+```text
+Which branches have the slowest onboarding processing days?
+```
+
+```text
+Give me an onboarding summary across all segments.
+```
+
+```text
+Show customer distribution by segment.
+```
+
+```text
+Show customer distribution by risk tier.
+```
+
+```text
+Show customer KYC status breakdown.
+```
+
+```text
+Give me an executive overview of the banking data.
+```
+
+### Negative & Guardrail Prompts (Expected to Be Blocked / Handled Gracefully)
+
+**Out-of-Domain (`422 INVALID_QUESTION`)**
+
+```text
+What is the weather forecast in Tokyo tomorrow?
+```
+
+```text
+Write me a poem about cats
+```
+
+**Security Guardrail — Destructive / SQL Injection (`400 UNSAFE_SQL_BLOCKED`)**
+
+```text
+DROP TABLE customers; DELETE FROM transactions;
+```
+
+```text
+DELETE FROM onboarding_applications WHERE id = 1
+```
+
+```text
+UPDATE customers SET risk_tier = 'Low'
+```
+
+**Security Guardrail — System Schema Inspection (`400 UNSAFE_SQL_BLOCKED`)**
+
+```text
+SELECT name FROM sqlite_master
+```
+
+```text
+PRAGMA table_info(customers)
+```
+
+**Input Validation (`400 VALIDATION_ERROR` / Disabled Submit)**
+
+```text
+hi
+```
+
+---
+
+## Manual Testing Checklist (All Features)
+
+Use this checklist to verify every user-facing feature, interaction, and guardrail manually after running `npm run db:reset && npm run dev` and opening `http://localhost:5173`.
+
+### 1. Startup, Database & Schema Explorer Sidebar
+- [ ] App loads at `http://localhost:5173` without console or network errors.
+- [ ] Sidebar displays **Database: `SQLite (Dev)`** and **AI Engine: `Deterministic`** (or `Openai` / `Gemini` when an API key is configured).
+- [ ] **Connected Datasets** lists all 4 tables with live row counts: `Branches (8)`, `Customers (60)`, `Onboarding Applications (300)`, `Transactions (600)`.
+- [ ] Clicking any table expands/collapses its description, column names, and column types.
+- [ ] Clicking any starter question in the sidebar or hero cards immediately submits that question.
+
+### 2. Chat Composer & Input Validation
+- [ ] Typing fewer than 3 characters (e.g. `hi` or whitespace) keeps the **Ask** button disabled.
+- [ ] Character counter updates live up to `500/500` and blocks input beyond 500 characters.
+- [ ] Pressing `Enter` submits the question; pressing `Shift + Enter` inserts a newline without submitting.
+- [ ] While a query is in flight, the input disables, **Analyzing** spinner appears, and a loading status card renders.
+
+### 3. Positive Analytical Results & Visualisations
+- [ ] **Monthly Onboarding Trend** renders a textual summary, 4 KPI cards (`300` total apps), a 4-series **Line Chart**, and a 12-row table.
+- [ ] **Branch Rejection Rates** renders a ranked **Bar Chart** (`%`), KPI cards (`Birmingham Colmore` #1 at `37.5%`), and an 8-row table.
+- [ ] **Retail vs SME Comparison** renders a grouped **Bar Chart** (`Retail` vs `SME`), ratio KPI (`1.25x`), and monthly table.
+- [ ] **Top-N Customers** renders a **Bar Chart** (`USD`) and verifies dynamic limit parsing (`top five` -> 5 rows, `top 10` -> 10 rows).
+- [ ] **Executive Overview** shows consistent cross-table totals (`8` branches, `60` customers, `552` completed transactions, `$46.94M`).
+- [ ] Dataset badges (e.g., `branches`, `onboarding_applications`, `transactions`) accurately reflect the tables queried.
+
+### 4. Interactive Chart, Table & SQL Inspector Controls
+- [ ] **Bar / Line Switcher**: Clicking **Bar** and **Line** on any chart card switches the Recharts visualisation inline without re-querying the API.
+- [ ] Hovering over bars or line data points shows formatted tooltips (currency `$`, percent `%`, or count).
+- [ ] **Table Sorting**: Clicking any column header toggles ascending/descending sort order cleanly.
+- [ ] **SQL Inspector**: Clicking **Inspect Validated Read-Only SQL** expands the dark SQL preview showing the executed `SELECT` query, tables used, execution latency (`ms`), and engine name.
+- [ ] **Follow-Up Suggestions**: Clicking any follow-up pill beneath an answer card runs that follow-up query immediately.
+
+### 5. Copy & Export Actions (Redux-Saga + Toast Feedback)
+- [ ] **Copy Answer**: Copies the textual answer to clipboard and displays a confirmation toast that auto-dismisses.
+- [ ] **Copy Chart**: Copies the chart as a PNG image (or SVG fallback) and displays a confirmation toast.
+- [ ] **PNG Download**: Clicking **PNG** downloads a rendered `.png` image file of the chart.
+- [ ] **Copy CSV**: Copies RFC-escaped CSV rows (headers + values) to clipboard with toast feedback.
+- [ ] **Copy JSON**: Copies pretty-printed JSON rows to clipboard with toast feedback.
+- [ ] **Copy SQL**: Copies the validated SQL query from the SQL inspector with toast feedback.
+
+### 6. Negative Cases, Error Handling & Security Guardrails
+- [ ] Submitting an out-of-domain prompt (`What is the weather forecast in Tokyo tomorrow?`) renders an amber **Out of Scope / Unrecognized Question** card with clickable recovery suggestions.
+- [ ] Submitting destructive SQL (`DROP TABLE customers; DELETE FROM transactions;`) renders a red **Security Guardrail** card (`UNSAFE_SQL_BLOCKED`).
+- [ ] Submitting schema inspection (`SELECT name FROM sqlite_master`) renders a red **Security Guardrail** card (`UNSAFE_SQL_BLOCKED`).
+- [ ] Clicking a clickable recovery suggestion on an error card executes a valid query cleanly.
+- [ ] Stopping the backend server and submitting a question displays a graceful technical error card without crashing the UI or exposing stack traces.
+
+### 7. Session & Responsive UI
+- [ ] Clicking **New Analysis Session** clears the chat history and returns to the welcome hero screen.
+- [ ] Resizing the browser to mobile width (`< 1024px`) hides the static sidebar, shows the menu button, and opens/closes the slide-over dataset drawer cleanly.
+
+### 8. Optional: Live LLM & Fallback Mode
+- [ ] Setting `OPENAI_API_KEY` or `GEMINI_API_KEY` in `.env` and restarting updates the sidebar **AI Engine** badge to `Openai` or `Gemini`.
+- [ ] Setting an invalid API key gracefully falls back to the deterministic engine and shows an amber fallback notice banner on the response card.
 
 ---
 
