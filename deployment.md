@@ -79,7 +79,7 @@ AI_PROVIDER=auto
 OPENAI_API_KEY=<OPTIONAL_OPENAI_KEY>
 OPENAI_MODEL=gpt-4o-mini
 GEMINI_API_KEY=<OPTIONAL_GEMINI_KEY>
-GEMINI_MODEL=gemini-2.0-flash
+GEMINI_MODEL=gemini-3-flash-preview
 ```
 
 > Note: If your cloud provider supplies individual PostgreSQL credentials instead of a single `DATABASE_URL`, omit `DATABASE_URL` and set `PG_HOST`, `PG_PORT`, `PG_DATABASE`, `PG_USER`, and `PG_PASSWORD`.
